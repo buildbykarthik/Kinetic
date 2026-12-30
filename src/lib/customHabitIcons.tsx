@@ -169,3 +169,64 @@ export function SwimmerIcon({ className, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function FaceWashIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      <circle cx="10.2" cy="11.4" r="6" />
+      <circle cx="8.3" cy="10.7" r="0.7" fill="currentColor" stroke="none" />
+      <circle cx="12.1" cy="10.7" r="0.7" fill="currentColor" stroke="none" />
+      <path d="M8.5 13.2c.5.6 1.1.9 1.7.9s1.2-.3 1.7-.9" />
+      <path d="M18.8 4.2s2 2.2 2 3.5a2 2 0 1 1-4 0c0-1.3 2-3.5 2-3.5Z" />
+      <circle cx="18.6" cy="13.8" r="1.35" />
+      <path d="M4.2 19.8c2-1 4-1 6 0s4 1 6 0" />
+    </svg>
+  );
+}
+
+export function ToothbrushIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      <path d="M3.5 16h16.8" strokeWidth={2.3} />
+      <path d="M14.2 15.8v-4.3M16.6 15.8v-4.3M19 15.8v-4.3" />
+      <path d="M13.5 9.2c1.2-1.4 3.1-1.4 4.3-.3.7.6 1.5.5 2.2-.1" />
+      <path d="M7.2 6.2v3M5.7 7.7h3" />
+    </svg>
+  );
+}
+
+export function ShowerHeadIcon({ className, ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      {...props}
+    >
+      <path d="M4 20V8a4 4 0 0 1 4-4h2l3.8 3.8-4.4 4.4-1.4-1.4" />
+      <path d="M12.5 13.2l1.4 1.4M15.4 10.3l1.4 1.4M15 16.5l1.4 1.4M17.9 13.6l1.4 1.4" />
+    </svg>
+  );
+}

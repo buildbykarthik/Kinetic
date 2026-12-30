@@ -14,6 +14,7 @@ import {
   NotificationStatus,
   requestAppNotificationPermission,
 } from "@/lib/notifications";
+import { syncDevicePushSubscription } from "@/lib/supabase/push";
 import HabitIcon from "./HabitIcon";
 
 interface HabitModalProps {
@@ -190,6 +191,9 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
       if (getNotificationStatus() === "default") {
         const perm = await requestAppNotificationPermission();
         setNotifStatus(perm);
+      }
+      if (getNotificationStatus() === "granted") {
+        void syncDevicePushSubscription();
       }
     }
 
@@ -517,7 +521,7 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                       onChange={(e) => setRemHour(parseInt(e.target.value, 10))}
                       className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#FF4F00]"
                     >
-                      {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((hr) => (
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((hr) => (
                         <option key={hr} value={hr}>
                           {String(hr).padStart(2, "0")}
                         </option>
@@ -576,6 +580,9 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                     onClick={async () => {
                       const perm = await requestAppNotificationPermission();
                       setNotifStatus(perm);
+                      if (perm === "granted") {
+                        void syncDevicePushSubscription();
+                      }
                     }}
                     className="text-[10.5px] font-mono text-[#FF4F00] hover:underline cursor-pointer"
                   >

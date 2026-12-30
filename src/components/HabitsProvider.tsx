@@ -37,6 +37,7 @@ import {
   requestAppNotificationPermission,
   sendAppNotification,
 } from "@/lib/notifications";
+import { syncDevicePushSubscription } from "@/lib/supabase/push";
 import {
   clearHabitIconsLocal,
   clearHabitRemindersLocal,
@@ -1183,6 +1184,7 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
           void saveWorkspaceSettings({ reminderEnabled: false, reminderTime: time }, workspaceId);
           return false;
         }
+        void syncDevicePushSubscription(workspaceId);
       }
 
       setReminderEnabledState(enabled);
@@ -1216,10 +1218,16 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
 
     void requestAppNotificationPermission().then((perm) => {
       if (perm === "granted") {
+        void syncDevicePushSubscription(workspaceId);
         void sendAppNotification("KINETIC Habit Reminder", notifBody, "kinetic-test");
       }
     });
-  }, [habits, checkIsHabitActive, todayIso, getLogValue, calculateHabitStreak, userName]);
+  }, [habits, checkIsHabitActive, todayIso, getLogValue, calculateHabitStreak, userName, workspaceId]);
+
+  // Sync Web Push subscription whenever notifications are already permitted
+  useEffect(() => {
+    void syncDevicePushSubscription(workspaceId);
+  }, [workspaceId]);
 
   // Periodic reminder checker (global daily + per-habit reminders, strictly once per scheduled minute)
   useEffect(() => {

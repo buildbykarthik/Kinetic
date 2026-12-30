@@ -1,4 +1,4 @@
-import { playCompletionChime, triggerHaptic } from "./sound";
+import { playCompletionChime } from "./sound";
 
 export type NotificationStatus =
   | "granted"
@@ -75,7 +75,6 @@ export async function sendAppNotification(
         } as NotificationOptions);
         if (isTest) {
           playCompletionChime();
-          triggerHaptic();
         }
         return true;
       }
@@ -86,7 +85,6 @@ export async function sendAppNotification(
 
   try {
     playCompletionChime();
-    triggerHaptic();
     new Notification(title, {
       body,
       icon: "/icon-512.png",

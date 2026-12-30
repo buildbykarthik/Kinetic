@@ -4,7 +4,7 @@ import { useHabits } from "./HabitsProvider";
 import { Habit } from "@/lib/types";
 import { formatReminder12h } from "@/lib/habitIcons";
 import HabitIcon from "./HabitIcon";
-import { playCompletionChime, triggerHaptic, unlockAudio } from "@/lib/sound";
+import { playCompletionChime, unlockAudio } from "@/lib/sound";
 import {
   Bell,
   Check,
@@ -112,9 +112,8 @@ export default function HabitCard({ habit }: HabitCardProps) {
     setRemainingSeconds(0);
     setCompletedCelebration(true);
 
-    // Audio chime + Haptic feedback
+    // Audio chime feedback
     playCompletionChime();
-    triggerHaptic();
 
     // Automatically check off the goal
     await incrementHabit(habit.id);
@@ -186,15 +185,29 @@ export default function HabitCard({ habit }: HabitCardProps) {
       ? "Scheduled"
       : "Every day";
 
+  const cardHighlightStyle = completedCelebration
+    ? {
+        backgroundColor: `${habit.color}18`,
+        borderColor: habit.color,
+        boxShadow: `0 8px 24px -4px ${habit.color}40`,
+      }
+    : isDone
+    ? {
+        borderColor: `${habit.color}88`,
+        boxShadow: `0 0 0 1px ${habit.color}24, 0 6px 18px -6px ${habit.color}28`,
+      }
+    : undefined;
+
   return (
     <div
+      style={cardHighlightStyle}
       className={`group relative rounded-[22px] border px-4 py-3.5 transition-all ${
         animating || completedCelebration ? "animate-pop" : ""
       } ${
         completedCelebration
-          ? "bg-emerald-500/10 border-emerald-500 dark:border-emerald-400 shadow-lg shadow-emerald-500/20"
+          ? ""
           : isDone
-          ? "bg-zinc-50/90 dark:bg-black border-emerald-500/35 dark:border-zinc-800/90"
+          ? "bg-zinc-50/90 dark:bg-black"
           : "bg-white dark:bg-black border-zinc-200/90 dark:border-zinc-800/90 shadow-xs dark:shadow-none hover:border-zinc-300 dark:hover:border-zinc-700"
       }`}
     >
@@ -237,13 +250,26 @@ export default function HabitCard({ habit }: HabitCardProps) {
                   setShowTimer((prev) => !prev);
                 }}
                 aria-expanded={showTimer}
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold transition-all cursor-pointer shrink-0 ${
-                  showTimer
-                    ? "bg-[#FF4F00] text-white shadow-xs"
-                    : isRunning
-                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                    : "bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-zinc-600 dark:text-zinc-300"
+                className={`text-[10px] font-mono px-2 py-0.5 rounded-md inline-flex items-center gap-1 font-bold transition-all cursor-pointer shrink-0 border ${
+                  isRunning || showTimer
+                    ? "shadow-xs"
+                    : "border-transparent bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-zinc-600 dark:text-zinc-300"
                 }`}
+                style={
+                  isRunning
+                    ? {
+                        backgroundColor: `${habit.color}22`,
+                        color: habit.color,
+                        borderColor: `${habit.color}55`,
+                      }
+                    : showTimer
+                    ? {
+                        backgroundColor: habit.color,
+                        color: "#09090b",
+                        borderColor: habit.color,
+                      }
+                    : undefined
+                }
                 title={showTimer ? "Click to hide stopwatch" : "Click to drop down stopwatch"}
               >
                 <span>
@@ -333,18 +359,27 @@ export default function HabitCard({ habit }: HabitCardProps) {
               <div
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border transition-all ${
                   isRunning
-                    ? "bg-emerald-500/10 border-emerald-500/40"
+                    ? ""
                     : "bg-zinc-100 dark:bg-black/40 border-zinc-200/80 dark:border-white/[0.08]"
                 }`}
+                style={
+                  isRunning
+                    ? {
+                        backgroundColor: `${habit.color}18`,
+                        borderColor: `${habit.color}60`,
+                      }
+                    : undefined
+                }
               >
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${
                     isRunning
-                      ? "bg-emerald-500 animate-ping"
+                      ? "animate-ping"
                       : isDone
-                      ? "bg-emerald-500"
+                      ? ""
                       : "bg-zinc-400 dark:bg-zinc-600"
                   }`}
+                  style={isRunning || isDone ? { backgroundColor: habit.color } : undefined}
                 />
                 <span className="text-sm font-mono font-black tracking-wider text-zinc-900 dark:text-zinc-100">
                   {formatCountdown(remainingSeconds)}
@@ -353,11 +388,11 @@ export default function HabitCard({ habit }: HabitCardProps) {
 
               <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-bold">
                 {isRunning ? (
-                  <span className="text-emerald-500 flex items-center gap-1">
+                  <span className="flex items-center gap-1" style={{ color: habit.color }}>
                     <span className="inline-block animate-pulse">●</span> FOCUSING
                   </span>
                 ) : isDone ? (
-                  <span className="text-emerald-500">DONE ✓</span>
+                  <span style={{ color: habit.color }}>DONE ✓</span>
                 ) : (
                   `${Math.round(totalTimerSeconds / 60)}M STOPWATCH`
                 )}
@@ -371,11 +406,16 @@ export default function HabitCard({ habit }: HabitCardProps) {
                 onClick={togglePlayPause}
                 className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
                   isRunning
-                    ? "bg-amber-500 hover:bg-amber-600 text-white"
+                    ? "hover:opacity-90"
                     : isDone
                     ? "bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-zinc-700 dark:text-zinc-300"
                     : "bg-zinc-900 hover:bg-black dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-900"
                 }`}
+                style={
+                  isRunning
+                    ? { backgroundColor: habit.color, color: "#09090b" }
+                    : undefined
+                }
                 title={isRunning ? "Pause focus timer" : "Start countdown stopwatch"}
               >
                 {isRunning ? (
@@ -420,7 +460,7 @@ export default function HabitCard({ habit }: HabitCardProps) {
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${timerPct}%`,
-                backgroundColor: isDone ? "#10B981" : habit.color,
+                backgroundColor: habit.color,
               }}
             />
           </div>

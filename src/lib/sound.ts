@@ -44,13 +44,13 @@ export const SOUND_OPTIONS: SoundOption[] = [
   {
     id: "pulse",
     name: "Minimalist Dual Pulse",
-    desc: "Modern double ping with haptic buzz",
+    desc: "Modern double ping",
     icon: "⚡",
   },
   {
     id: "mute",
     name: "Mute",
-    desc: "Silent (device haptic vibration only)",
+    desc: "Silent (no completion sound)",
     icon: "🔕",
   },
 ];
@@ -149,17 +149,6 @@ export function setSavedSoundVolume(vol: number): void {
   try {
     const clamped = Math.max(0, Math.min(1, vol));
     localStorage.setItem(SOUND_VOLUME_KEY, clamped.toString());
-  } catch {
-    // ignore audio unlock errors
-  }
-}
-
-export function triggerHaptic() {
-  if (typeof window === "undefined") return;
-  try {
-    if ("vibrate" in navigator && typeof navigator.vibrate === "function") {
-      navigator.vibrate([100, 50, 150]);
-    }
   } catch {
     // ignore audio unlock errors
   }
@@ -310,7 +299,6 @@ export function playSound(profile?: SoundProfile, volume?: number) {
   if (typeof window === "undefined") return;
 
   const activeProfile = profile || getSavedSoundProfile();
-  triggerHaptic();
 
   if (activeProfile === "mute") return;
 
