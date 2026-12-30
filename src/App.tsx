@@ -40,7 +40,7 @@ function AppShell() {
         <main className="flex-1 pb-4">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-28 gap-3">
-              <div className="w-8 h-8 border-2 border-[#2D7FF9] border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-[#FF4F00] border-t-transparent rounded-full animate-spin" />
               <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">
                 Loading habits...
               </p>

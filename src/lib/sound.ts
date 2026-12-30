@@ -1,7 +1,7 @@
 // Web Audio API Synthesizer & Sound Profile Selector for Focus Session Completion
 // Runs 100% locally with zero external audio assets or network requests.
 
-export type SoundProfile = "swiss" | "zen" | "fanfare" | "melody" | "pulse" | "mute";
+export type SoundProfile = "antigravity" | "swiss" | "zen" | "fanfare" | "melody" | "pulse" | "mute";
 
 export interface SoundOption {
   id: SoundProfile;
@@ -11,6 +11,12 @@ export interface SoundOption {
 }
 
 export const SOUND_OPTIONS: SoundOption[] = [
+  {
+    id: "antigravity",
+    name: "Antigravity Chime",
+    desc: "Soft airy harmonic completion chime",
+    icon: "✨",
+  },
   {
     id: "swiss",
     name: "Swiss Crystal Chime",
@@ -69,7 +75,7 @@ function getAudioContext(): AudioContext | null {
       sharedAudioContext.resume().catch(() => { });
     }
     return sharedAudioContext;
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -82,7 +88,9 @@ export function unlockAudio() {
     if (ctx && ctx.state === "suspended") {
       ctx.resume().catch(() => { });
     }
-  } catch (_) { }
+  } catch {
+    // ignore audio unlock errors
+  }
 }
 
 // Automatically listen for first user interaction to unlock audio
@@ -99,21 +107,25 @@ if (typeof window !== "undefined") {
 const SOUND_VOLUME_KEY = "kinetic_completion_volume_v1";
 
 export function getSavedSoundProfile(): SoundProfile {
-  if (typeof window === "undefined") return "swiss";
+  if (typeof window === "undefined") return "antigravity";
   try {
     const saved = localStorage.getItem(SOUND_STORAGE_KEY) as SoundProfile;
-    if (saved && ["swiss", "zen", "fanfare", "melody", "pulse", "mute"].includes(saved)) {
+    if (saved && ["antigravity", "swiss", "zen", "fanfare", "melody", "pulse", "mute"].includes(saved)) {
       return saved;
     }
-  } catch (_) { }
-  return "swiss";
+  } catch {
+    // ignore audio unlock errors
+  }
+  return "antigravity";
 }
 
 export function setSavedSoundProfile(profile: SoundProfile): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(SOUND_STORAGE_KEY, profile);
-  } catch (_) { }
+  } catch {
+    // ignore audio unlock errors
+  }
 }
 
 export function getSavedSoundVolume(): number {
@@ -126,7 +138,9 @@ export function getSavedSoundVolume(): number {
         return val;
       }
     }
-  } catch (_) { }
+  } catch {
+    // ignore audio unlock errors
+  }
   return 0.8;
 }
 
@@ -135,7 +149,9 @@ export function setSavedSoundVolume(vol: number): void {
   try {
     const clamped = Math.max(0, Math.min(1, vol));
     localStorage.setItem(SOUND_VOLUME_KEY, clamped.toString());
-  } catch (_) { }
+  } catch {
+    // ignore audio unlock errors
+  }
 }
 
 export function triggerHaptic() {
@@ -144,33 +160,37 @@ export function triggerHaptic() {
     if ("vibrate" in navigator && typeof navigator.vibrate === "function") {
       navigator.vibrate([100, 50, 150]);
     }
-  } catch (_) { }
+  } catch {
+    // ignore audio unlock errors
+  }
 }
 
-// 1. Swiss Crystal Chime (3-note ascending bell)
-function synthSwissChime(ctx: AudioContext, destination: AudioNode = ctx.destination) {
-  const startTime = ctx.currentTime + 0.05;
-  const notes = [
-    { freq: 587.33, time: 0, duration: 0.45, gain: 0.65 }, // D5
-    { freq: 880.0, time: 0.14, duration: 0.55, gain: 0.75 }, // A5
-    { freq: 1174.66, time: 0.28, duration: 0.95, gain: 0.85 }, // D6
+// 1. Antigravity Chime (Soft airy harmonic completion chime)
+function synthAntigravityChime(ctx: AudioContext, destination: AudioNode = ctx.destination) {
+  const startTime = ctx.currentTime + 0.03;
+  const tones = [
+    { freq: 739.99, time: 0, attack: 0.012, duration: 0.34, gain: 0.38 }, // F#5
+    { freq: 1108.73, time: 0.105, attack: 0.014, duration: 0.68, gain: 0.44 }, // C#6
+    { freq: 1479.98, time: 0.105, attack: 0.02, duration: 0.48, gain: 0.08 }, // F#6 shimmer
   ];
 
-  notes.forEach(({ freq, time, duration, gain }) => {
+  tones.forEach(({ freq, time, attack, duration, gain }) => {
     const osc = ctx.createOscillator();
     const gainNode = ctx.createGain();
+    const toneStart = startTime + time;
 
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, startTime + time);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, toneStart);
 
-    gainNode.gain.setValueAtTime(gain, startTime + time);
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, startTime + time + duration);
+    gainNode.gain.setValueAtTime(0.0001, toneStart);
+    gainNode.gain.linearRampToValueAtTime(gain, toneStart + attack);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, toneStart + duration);
 
     osc.connect(gainNode);
     gainNode.connect(destination);
 
-    osc.start(startTime + time);
-    osc.stop(startTime + time + duration);
+    osc.start(toneStart);
+    osc.stop(toneStart + duration);
   });
 }
 
@@ -317,9 +337,10 @@ export function playSound(profile?: SoundProfile, volume?: number) {
         case "pulse":
           synthPulse(ctx, masterGain);
           break;
+        case "antigravity":
         case "swiss":
         default:
-          synthSwissChime(ctx, masterGain);
+          synthAntigravityChime(ctx, masterGain);
           break;
       }
     };

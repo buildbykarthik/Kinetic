@@ -32,6 +32,15 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
   const startDrag = (startIdx: number, e: React.PointerEvent<HTMLButtonElement>) => {
     if (habits.length < 2) return;
     e.preventDefault();
+    e.stopPropagation();
+
+    const activePointerId = e.pointerId;
+    const handleEl = e.currentTarget;
+    try {
+      handleEl.setPointerCapture?.(activePointerId);
+    } catch {
+      // ignore pointer capture failure on older browsers
+    }
 
     const rectsSnapshot = habits.map((h) => {
       const el = cardRefs.current.get(h.id);
@@ -51,8 +60,8 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
     setDragItemStride(stride);
     dragOverRef.current = startIdx;
 
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      const deltaY = moveEvent.clientY - startY;
+    const updateFromClientY = (clientY: number) => {
+      const deltaY = clientY - startY;
       setDragOffsetY(deltaY);
       const currentMidY = originMidY + deltaY;
 
@@ -79,10 +88,33 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
       }
     };
 
-    const handlePointerUp = () => {
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== activePointerId) return;
+      moveEvent.preventDefault();
+      updateFromClientY(moveEvent.clientY);
+    };
+
+    const handleTouchMove = (touchEvent: TouchEvent) => {
+      if (touchEvent.cancelable) touchEvent.preventDefault();
+      const t = touchEvent.touches[0];
+      if (t) updateFromClientY(t.clientY);
+    };
+
+    const cleanup = (finishEvent?: PointerEvent) => {
+      if (finishEvent && finishEvent.pointerId !== activePointerId) return;
       window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", handlePointerUp);
-      window.removeEventListener("pointercancel", handlePointerUp);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+      window.removeEventListener("touchmove", handleTouchMove);
+      window.removeEventListener("touchend", finishTouch);
+      window.removeEventListener("touchcancel", finishTouch);
+      try {
+        if (handleEl.hasPointerCapture?.(activePointerId)) {
+          handleEl.releasePointerCapture(activePointerId);
+        }
+      } catch {
+        // ignore release error
+      }
       const targetIdx = dragOverRef.current;
       setDraggingIndex(null);
       setOverIndex(null);
@@ -94,13 +126,18 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
       }
     };
 
-    window.addEventListener("pointermove", handlePointerMove);
-    window.addEventListener("pointerup", handlePointerUp);
-    window.addEventListener("pointercancel", handlePointerUp);
+    const finishTouch = () => cleanup();
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: false });
+    window.addEventListener("pointerup", cleanup);
+    window.addEventListener("pointercancel", cleanup);
+    window.addEventListener("touchmove", handleTouchMove, { passive: false });
+    window.addEventListener("touchend", finishTouch);
+    window.addEventListener("touchcancel", finishTouch);
   };
 
   const totalDailySteps = habits.reduce((acc, h) => acc + h.target, 0);
-  const categories = Array.from(new Set(habits.map((h) => h.category)));
+  const remindersCount = habits.filter((h) => Boolean(h.reminderTime)).length;
 
   const handleDelete = async (id: string) => {
     if (deletingId === id) {
@@ -149,9 +186,9 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
             </span>
           </div>
           <div className="bg-zinc-50 dark:bg-zinc-900/60 rounded-xl p-2.5 border border-zinc-200/60 dark:border-zinc-800/60">
-            <span className="text-[9px] font-mono uppercase text-zinc-400 block">Categories</span>
+            <span className="text-[9px] font-mono uppercase text-zinc-400 block">Reminders</span>
             <span className="text-xl font-black font-mono text-zinc-900 dark:text-white block mt-0.5">
-              {categories.length}
+              {remindersCount}
             </span>
           </div>
         </div>
@@ -198,16 +235,16 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
 
             const transformStyle: React.CSSProperties = isDragging
               ? {
-                  transform: `translate3d(0, ${dragOffsetY}px, 0) scale(1.02)`,
-                  transition: "box-shadow 150ms ease, border-color 150ms ease",
-                  zIndex: 20,
-                }
+                transform: `translate3d(0, ${dragOffsetY}px, 0) scale(1.02)`,
+                transition: "box-shadow 150ms ease, border-color 150ms ease",
+                zIndex: 20,
+              }
               : draggingIndex !== null
-              ? {
+                ? {
                   transform: `translate3d(0, ${shiftY}px, 0)`,
                   transition: "transform 220ms cubic-bezier(0.2, 0, 0, 1)",
                 }
-              : {};
+                : {};
 
             return (
               <div
@@ -220,11 +257,10 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
                   }
                 }}
                 style={transformStyle}
-                className={`bg-white dark:bg-black border rounded-2xl p-3.5 relative overflow-hidden ${
-                  isDragging
-                    ? "border-[#FF4F00] shadow-2xl shadow-black/40"
-                    : "border-zinc-200/90 dark:border-zinc-800/90 shadow-xs"
-                }`}
+                className={`bg-white dark:bg-black border rounded-2xl p-3.5 relative overflow-hidden ${isDragging
+                  ? "border-[#FF4F00] shadow-2xl shadow-black/40"
+                  : "border-zinc-200/90 dark:border-zinc-800/90 shadow-xs"
+                  }`}
               >
                 {/* Left Accent Color Indicator */}
                 <div
@@ -258,15 +294,6 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
                   {/* Habit Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className="text-[9.5px] font-mono font-bold uppercase px-2 py-0.5 rounded"
-                        style={{
-                          backgroundColor: `${habit.color}15`,
-                          color: habit.color,
-                        }}
-                      >
-                        {habit.category}
-                      </span>
                       <span className="text-[10px] font-mono text-amber-500 font-semibold flex items-center gap-0.5">
                         <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                         {streak}d streak
@@ -353,6 +380,7 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
                     <button
                       type="button"
                       onPointerDown={(e) => startDrag(index, e)}
+                      onTouchStart={(e) => e.stopPropagation()}
                       onKeyDown={(e) => {
                         if (e.key === "ArrowUp") {
                           e.preventDefault();
@@ -362,9 +390,10 @@ export default function ManageView({ onOpenModal }: ManageViewProps) {
                           moveHabitDown(habit.id);
                         }
                       }}
+                      style={{ touchAction: "none" }}
                       title="Drag to reorder"
                       aria-label={`Drag ${habit.name} to reorder`}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] touch-none cursor-grab active:cursor-grabbing transition-colors"
+                      className="p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:text-zinc-500 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] touch-none select-none cursor-grab active:cursor-grabbing transition-colors"
                     >
                       <GripVertical className="w-4 h-4" />
                     </button>

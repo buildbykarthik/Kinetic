@@ -94,7 +94,7 @@ export default function Header() {
               cy="40"
             />
             <circle
-              className="text-[#2D7FF9] transition-all duration-500"
+              className="text-[#FF4F00] transition-all duration-500"
               strokeWidth="7"
               strokeDasharray={ringCircumference}
               strokeDashoffset={ringOffset}

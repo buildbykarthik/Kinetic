@@ -30,11 +30,13 @@ body {
   overscroll-behavior-y: none;
 }
 
-button,
-a,
-input,
-select {
-  touch-action: manipulation;
+@layer base {
+  button,
+  a,
+  input,
+  select {
+    touch-action: manipulation;
+  }
 }
 
 /* Small Precision 12px Blueprint Grid Pattern for both Light and Dark mode */

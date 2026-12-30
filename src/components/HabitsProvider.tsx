@@ -34,6 +34,10 @@ import {
 } from "@/lib/supabase/habits";
 import { getSavedPin, setSavedPin } from "./PinLock";
 import {
+  requestAppNotificationPermission,
+  sendAppNotification,
+} from "@/lib/notifications";
+import {
   clearHabitIconsLocal,
   clearHabitRemindersLocal,
   fetchWorkspaceHabitMeta,
@@ -256,6 +260,7 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
   const [weekOffset, setWeekOffset] = useState(0);
 
   const lastLocalEditAtRef = useRef<number>(0);
+  const sentReminderTagsRef = useRef<Set<string>>(new Set());
 
   // Safe local storage helper
   const saveLocalHabits = useCallback((items: Habit[], fromCloud = false) => {
@@ -1168,18 +1173,15 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
 
   const setReminderSettings = useCallback(
     async (enabled: boolean, time: string) => {
-      if (enabled && typeof window !== "undefined" && "Notification" in window) {
-        if (Notification.permission !== "granted") {
-          const permission = await Notification.requestPermission();
-          if (permission !== "granted") {
-            showToast("Notification permission denied in browser");
-            setReminderEnabledState(false);
-            try {
-              localStorage.setItem(REMINDER_ENABLED_KEY, "false");
-            } catch (_) {}
-            void saveWorkspaceSettings({ reminderEnabled: false, reminderTime: time }, workspaceId);
-            return false;
-          }
+      if (enabled) {
+        const permission = await requestAppNotificationPermission();
+        if (permission !== "granted") {
+          setReminderEnabledState(false);
+          try {
+            localStorage.setItem(REMINDER_ENABLED_KEY, "false");
+          } catch (_) {}
+          void saveWorkspaceSettings({ reminderEnabled: false, reminderTime: time }, workspaceId);
+          return false;
         }
       }
 
@@ -1205,78 +1207,109 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
   );
 
   const sendTestNotification = useCallback(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) {
-      showToast("Notifications not supported in this browser");
-      return;
-    }
     const activeToday = habits.filter((h) => checkIsHabitActive(h, todayIso));
     const uncompleted = activeToday.filter((h) => getLogValue(h, todayIso) < h.target).length;
     const bestStreak = habits.length > 0 ? habits.reduce((acc, h) => Math.max(acc, calculateHabitStreak(h)), 0) : 0;
     const remainingCount = uncompleted > 0 ? uncompleted : 2;
     const streakDisplay = bestStreak > 0 ? bestStreak : 26;
-    const notifBody = `${userName}, you have ${remainingCount} protocol${remainingCount > 1 ? "s" : ""} remaining to protect your ${streakDisplay}-day streak! 🔥`;
+    const notifBody = `${userName}, you have ${remainingCount} habit${remainingCount > 1 ? "s" : ""} remaining to protect your ${streakDisplay}-day streak! 🔥`;
 
-    const triggerNotification = () => {
-      new Notification("Kinetic Focus Reminder", {
-        body: notifBody,
-      });
-      showToast("Test notification sent!");
+    void requestAppNotificationPermission().then((perm) => {
+      if (perm === "granted") {
+        void sendAppNotification("KINETIC Habit Reminder", notifBody, "kinetic-test");
+      }
+    });
+  }, [habits, checkIsHabitActive, todayIso, getLogValue, calculateHabitStreak, userName]);
+
+  // Periodic reminder checker (global daily + per-habit reminders, strictly once per scheduled minute)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const toMinutes = (hhmm: string): number | null => {
+      const m = /^(\d{2}):(\d{2})$/.exec(hhmm || "");
+      if (!m) return null;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
     };
 
-    if (Notification.permission !== "granted") {
-      Notification.requestPermission().then((perm) => {
-        if (perm === "granted") {
-          triggerNotification();
-        } else {
-          showToast("Permission denied in browser");
+    // Only trigger at the exact scheduled minute (e.g. 8:00 AM), never late at 8:05 or 8:10
+    const isDueAtScheduledMinute = (targetHHMM: string, nowMinutes: number): boolean => {
+      const targetMin = toMinutes(targetHHMM);
+      if (targetMin === null) return false;
+      return nowMinutes === targetMin;
+    };
+
+    const claimReminderOnce = (storageKey: string, stamp: string): boolean => {
+      const memoryKey = `${storageKey}::${stamp}`;
+      if (sentReminderTagsRef.current.has(memoryKey)) {
+        return false;
+      }
+      try {
+        if (localStorage.getItem(storageKey) === stamp) {
+          sentReminderTagsRef.current.add(memoryKey);
+          return false;
         }
-      });
-    } else {
-      triggerNotification();
-    }
-  }, [habits, checkIsHabitActive, todayIso, getLogValue, calculateHabitStreak, userName, showToast]);
+        localStorage.setItem(storageKey, stamp);
+      } catch {
+        // Still protected by in-memory sentReminderTagsRef
+      }
+      sentReminderTagsRef.current.add(memoryKey);
+      return true;
+    };
 
-  // Periodic reminder checker (global daily + per-habit reminders)
-  useEffect(() => {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    if (Notification.permission !== "granted") return;
+    const checkReminders = () => {
+      if (!("Notification" in window) || Notification.permission !== "granted") {
+        return;
+      }
 
-    const interval = setInterval(() => {
       const now = new Date();
-      const currentHHMM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-      if (reminderEnabled && currentHHMM === reminderTime) {
-        const lastSentKey = "kinetic_last_reminder_sent";
-        const lastSent = localStorage.getItem(lastSentKey);
-        if (lastSent !== todayIso) {
-          const activeToday = habits.filter((h) => checkIsHabitActive(h, todayIso));
-          const uncompleted = activeToday.filter((h) => getLogValue(h, todayIso) < h.target).length;
-          const bestStreak = habits.length > 0 ? habits.reduce((acc, h) => Math.max(acc, calculateHabitStreak(h)), 0) : 0;
-          if (uncompleted > 0) {
-            new Notification("Kinetic Focus Reminder", {
-              body: `${userName}, you have ${uncompleted} habit${uncompleted > 1 ? "s" : ""} remaining to protect your ${bestStreak}-day streak! 🔥`,
-            });
-            localStorage.setItem(lastSentKey, todayIso);
-          }
+      if (reminderEnabled && reminderTime && isDueAtScheduledMinute(reminderTime, nowMinutes)) {
+        const dailyStamp = `${todayIso}|${reminderTime}`;
+        const activeToday = habits.filter((h) => checkIsHabitActive(h, todayIso));
+        const uncompleted = activeToday.filter((h) => getLogValue(h, todayIso) < h.target).length;
+        const bestStreak = habits.length > 0 ? habits.reduce((acc, h) => Math.max(acc, calculateHabitStreak(h)), 0) : 0;
+        if (uncompleted > 0 && claimReminderOnce("kinetic_last_reminder_sent", dailyStamp)) {
+          void sendAppNotification(
+            "KINETIC Daily Reminder",
+            `You have ${uncompleted} habit${uncompleted > 1 ? "s" : ""} remaining to protect your ${bestStreak}-day streak!`,
+            `kinetic-daily-${todayIso}-${reminderTime}`
+          );
         }
       }
 
       habits.forEach((h) => {
-        if (!h.reminderTime || h.reminderTime !== currentHHMM) return;
+        if (!h.reminderTime || !isDueAtScheduledMinute(h.reminderTime, nowMinutes)) return;
         if (!checkIsHabitActive(h, todayIso)) return;
         if (getLogValue(h, todayIso) >= h.target) return;
         const perHabitKey = `kinetic_last_habit_reminder_${h.id}`;
-        if (localStorage.getItem(perHabitKey) !== todayIso) {
-          new Notification(`Habit Reminder: ${h.name}`, {
-            body: `Time for "${h.name}" (${h.target} ${h.unit})`,
-          });
-          localStorage.setItem(perHabitKey, todayIso);
+        const habitStamp = `${todayIso}|${h.reminderTime}`;
+        if (claimReminderOnce(perHabitKey, habitStamp)) {
+          void sendAppNotification(
+            `Habit Reminder: ${h.name}`,
+            `Time for "${h.name}" (${h.target} ${h.unit})`,
+            `kinetic-habit-${h.id}-${todayIso}-${h.reminderTime}`
+          );
         }
       });
-    }, 30000);
+    };
 
-    return () => clearInterval(interval);
-  }, [reminderEnabled, reminderTime, todayIso, habits, checkIsHabitActive, getLogValue, calculateHabitStreak, userName]);
+    checkReminders();
+    const interval = setInterval(checkReminders, 10000);
+    const handleWake = () => {
+      if (document.visibilityState === "visible") {
+        checkReminders();
+      }
+    };
+    window.addEventListener("focus", checkReminders);
+    document.addEventListener("visibilitychange", handleWake);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", checkReminders);
+      document.removeEventListener("visibilitychange", handleWake);
+    };
+  }, [reminderEnabled, reminderTime, todayIso, habits, checkIsHabitActive, getLogValue, calculateHabitStreak]);
 
   const syncWithSupabase = useCallback(async () => {
     try {

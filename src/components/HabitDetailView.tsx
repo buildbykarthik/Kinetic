@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Habit } from "@/lib/types";
 import { formatLocalIso, parseLocalIso } from "@/lib/dates";
 import { getCompletedLogDates, useHabits } from "./HabitsProvider";
@@ -71,6 +71,11 @@ export default function HabitDetailView({ habit, onBack }: HabitDetailViewProps)
   const [calMonthDate, setCalMonthDate] = useState(
     () => new Date(todayDate.getFullYear(), todayDate.getMonth(), 1, 12, 0, 0)
   );
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+  }, [habit.id]);
 
   const currentStreak = calculateHabitStreak(habit);
   const bestStreak = computeBestStreak(habit, todayIso, currentStreak);
@@ -383,7 +388,7 @@ export default function HabitDetailView({ habit, onBack }: HabitDetailViewProps)
                           : isPartial
                           ? "font-bold border cursor-pointer active:scale-95"
                           : isToday
-                          ? "border border-[#2D7FF9] text-[#2D7FF9] font-bold hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                          ? "border border-[#FF4F00] text-[#FF4F00] font-bold hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
                           : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
                       }`}
                       style={

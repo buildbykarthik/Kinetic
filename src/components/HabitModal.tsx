@@ -9,6 +9,11 @@ import {
   HABIT_ICON_OPTIONS,
   inferHabitIconId,
 } from "@/lib/habitIcons";
+import {
+  getNotificationStatus,
+  NotificationStatus,
+  requestAppNotificationPermission,
+} from "@/lib/notifications";
 import HabitIcon from "./HabitIcon";
 
 interface HabitModalProps {
@@ -29,9 +34,6 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
   } = useHabits();
 
   const [name, setName] = useState("");
-  const [category, setCategory] = useState("Deep Work");
-  const [isCustomCategory, setIsCustomCategory] = useState(false);
-  const [customCategory, setCustomCategory] = useState("");
   const [color, setColor] = useState("#FF4F00");
   const [target, setTarget] = useState(1);
   const [unit, setUnit] = useState("");
@@ -49,6 +51,9 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
   const [remHour, setRemHour] = useState(8);
   const [remMinute, setRemMinute] = useState("00");
   const [remPeriod, setRemPeriod] = useState<"AM" | "PM">("AM");
+  const [notifStatus, setNotifStatus] = useState<NotificationStatus>(() =>
+    getNotificationStatus()
+  );
 
   // Helper to extract duration from title
   const extractDuration = (title: string): number | null => {
@@ -65,26 +70,11 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
     return null;
   };
 
-  // Aggregate prebuilt + existing custom categories
-  const existingCategories = Array.from(
-    new Set([
-      "Deep Work",
-      "Fitness",
-      "Learning",
-      "Wellness",
-      ...habits.map((h) => h.category),
-    ])
-  );
-
   useEffect(() => {
     if (editHabitId) {
       const h = habits.find((x) => x.id === editHabitId);
       if (h) {
         setName(h.name);
-        setCategory(h.category);
-        const isCustom = !["Deep Work", "Fitness", "Learning", "Wellness"].includes(h.category);
-        setIsCustomCategory(isCustom);
-        setCustomCategory(isCustom ? h.category : "");
         setColor(h.color);
         setTarget(h.target);
         setUnit(h.unit);
@@ -121,9 +111,6 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
     } else {
       const defaultDate = selectedDayIso || todayIso;
       setName("");
-      setCategory("Deep Work");
-      setIsCustomCategory(false);
-      setCustomCategory("");
       setColor("#FF5A5F");
       setTarget(1);
       setUnit("");
@@ -149,7 +136,7 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
   const handleNameChange = (val: string) => {
     setName(val);
     if (!editHabitId && !isManualIcon) {
-      setIcon(inferHabitIconId(val, isCustomCategory ? customCategory : category));
+      setIcon(inferHabitIconId(val));
     }
     if (!editHabitId && !isCustomTimer) {
       const detected = extractDuration(val);
@@ -173,9 +160,7 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
     e.preventDefault();
     if (!name.trim() || isDuplicateName) return;
 
-    const finalCategory = isCustomCategory
-      ? (customCategory.trim() || "General")
-      : category;
+    const finalCategory = "General";
 
     const activeTimer = isCustomTimer
       ? parseInt(customTimerValue, 10) || null
@@ -187,21 +172,25 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
       scheduleType === "daily"
         ? (startDate || defaultDate)
         : scheduleType === "schedule"
-        ? (scheduledDate || defaultDate)
-        : defaultDate;
+          ? (scheduledDate || defaultDate)
+          : defaultDate;
 
     const finalScheduledDate =
       scheduleType === "schedule"
         ? (scheduledDate || defaultDate)
         : scheduleType === "today"
-        ? defaultDate
-        : undefined;
+          ? defaultDate
+          : undefined;
 
     let finalReminderTime: string | null = null;
     if (hasReminder) {
       let h24 = remHour % 12;
       if (remPeriod === "PM") h24 += 12;
       finalReminderTime = `${String(h24).padStart(2, "0")}:${remMinute}`;
+      if (getNotificationStatus() === "default") {
+        const perm = await requestAppNotificationPermission();
+        setNotifStatus(perm);
+      }
     }
 
     const data: HabitFormData = {
@@ -275,10 +264,9 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
             <HabitIcon
               iconId={icon}
               name={name}
-              category={category}
               className="w-10 h-10 transition-transform group-hover:scale-105"
             />
-            <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#2D7FF9] text-white border-2 border-white dark:border-[#0D0E12] flex items-center justify-center shadow-md">
+            <span className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#FF4F00] text-white border-2 border-white dark:border-[#0D0E12] flex items-center justify-center shadow-md">
               <Pencil className="w-3.5 h-3.5" />
             </span>
           </button>
@@ -306,62 +294,15 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
               placeholder="e.g., Read 10 pages"
-              className={`w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-[#14161B] border text-[15px] sm:text-sm font-medium focus:outline-none text-zinc-900 dark:text-white transition-colors ${
-                isDuplicateName
-                  ? "border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20"
-                  : "border-zinc-200 dark:border-zinc-800 focus:border-[#FF4F00]"
-              }`}
+              className={`w-full px-3 py-2.5 rounded-xl bg-zinc-50 dark:bg-[#14161B] border text-[15px] sm:text-sm font-medium focus:outline-none text-zinc-900 dark:text-white transition-colors ${isDuplicateName
+                ? "border-rose-500 focus:border-rose-500 ring-1 ring-rose-500/20"
+                : "border-zinc-200 dark:border-zinc-800 focus:border-[#FF4F00]"
+                }`}
             />
             {isDuplicateName && (
               <p className="text-[10.5px] font-mono text-rose-500 mt-1 leading-tight animate-pop">
                 A habit with this name already exists. Please choose a different name.
               </p>
-            )}
-          </div>
-
-          {/* Row 2: Category */}
-          <div>
-            <label className="block text-[10px] font-mono uppercase text-zinc-500 dark:text-zinc-400 mb-1 font-bold">
-              Category
-            </label>
-            <div className="relative">
-              <select
-                value={isCustomCategory ? "__CUSTOM__" : category}
-                onChange={(e) => {
-                  if (e.target.value === "__CUSTOM__") {
-                    setIsCustomCategory(true);
-                  } else {
-                    setIsCustomCategory(false);
-                    setCategory(e.target.value);
-                    if (!editHabitId && !isManualIcon) {
-                      setIcon(inferHabitIconId(name, e.target.value));
-                    }
-                  }
-                }}
-                className="w-full appearance-none pl-3 pr-8 py-2 rounded-xl bg-zinc-50 dark:bg-[#14161B] border border-zinc-200 dark:border-zinc-800 text-[15px] sm:text-sm font-medium focus:outline-none focus:border-[#FF4F00] text-zinc-900 dark:text-white"
-              >
-                {existingCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-                <option value="__CUSTOM__">Custom</option>
-              </select>
-              <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-
-            {/* Inline Custom Category input */}
-            {isCustomCategory && (
-              <div className="mt-1.5 animate-pop">
-                <input
-                  type="text"
-                  required
-                  value={customCategory}
-                  onChange={(e) => setCustomCategory(e.target.value)}
-                  placeholder="Category name"
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-[#14161B] border border-[#FF4F00]/50 text-[15px] sm:text-sm font-medium focus:outline-none focus:border-[#FF4F00] text-zinc-900 dark:text-white"
-                />
-              </div>
             )}
           </div>
 
@@ -426,10 +367,10 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                     isCustomTimer
                       ? "__CUSTOM__"
                       : timerMinutes && [5, 10, 15, 20, 25, 30, 45, 60].includes(timerMinutes)
-                      ? String(timerMinutes)
-                      : timerMinutes
-                      ? "__CUSTOM__"
-                      : "0"
+                        ? String(timerMinutes)
+                        : timerMinutes
+                          ? "__CUSTOM__"
+                          : "0"
                   }
                   onChange={(e) => {
                     const val = e.target.value;
@@ -535,11 +476,10 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                     key={u}
                     type="button"
                     onClick={() => setUnit(u)}
-                    className={`flex-1 py-0.5 rounded text-[9.5px] font-mono text-center transition-colors ${
-                      unit.toLowerCase() === u
-                        ? "bg-[#FF4F00] text-white font-bold"
-                        : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
-                    }`}
+                    className={`flex-1 py-0.5 rounded text-[9.5px] font-mono text-center transition-colors ${unit.toLowerCase() === u
+                      ? "bg-[#FF4F00] text-white font-bold"
+                      : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400"
+                      }`}
                   >
                     {u}
                   </button>
@@ -556,15 +496,10 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
             {!hasReminder ? (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   setHasReminder(true);
-                  if (
-                    typeof window !== "undefined" &&
-                    "Notification" in window &&
-                    Notification.permission === "default"
-                  ) {
-                    void Notification.requestPermission();
-                  }
+                  const perm = await requestAppNotificationPermission();
+                  setNotifStatus(perm);
                 }}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#14161B] border border-zinc-200 dark:border-zinc-800 hover:border-[#FF4F00] text-xs font-semibold text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer"
               >
@@ -572,61 +507,96 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                 <span>Add reminder</span>
               </button>
             ) : (
-              <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-zinc-50 dark:bg-[#14161B] border border-zinc-200 dark:border-zinc-800 animate-pop">
-                <div className="flex items-center gap-1.5">
-                  <Bell className="w-4 h-4 text-[#FF4F00] shrink-0 ml-1" />
-                  <select
-                    aria-label="Reminder hour"
-                    value={remHour}
-                    onChange={(e) => setRemHour(parseInt(e.target.value, 10))}
-                    className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#FF4F00]"
-                  >
-                    {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((hr) => (
-                      <option key={hr} value={hr}>
-                        {String(hr).padStart(2, "0")}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-xs font-mono font-bold text-zinc-400">:</span>
-                  <select
-                    aria-label="Reminder minute"
-                    value={remMinute}
-                    onChange={(e) => setRemMinute(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#FF4F00]"
-                  >
-                    {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0")).map((mm) => (
-                      <option key={mm} value={mm}>
-                        {mm}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="inline-flex rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 p-0.5 ml-1">
-                    {(["AM", "PM"] as const).map((period) => (
-                      <button
-                        key={period}
-                        type="button"
-                        onClick={() => setRemPeriod(period)}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold transition-colors cursor-pointer ${
-                          remPeriod === period
+              <div className="space-y-1.5 animate-pop">
+                <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-zinc-50 dark:bg-[#14161B] border border-zinc-200 dark:border-zinc-800">
+                  <div className="flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-[#FF4F00] shrink-0 ml-1" />
+                    <select
+                      aria-label="Reminder hour"
+                      value={remHour}
+                      onChange={(e) => setRemHour(parseInt(e.target.value, 10))}
+                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#FF4F00]"
+                    >
+                      {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((hr) => (
+                        <option key={hr} value={hr}>
+                          {String(hr).padStart(2, "0")}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-xs font-mono font-bold text-zinc-400">:</span>
+                    <select
+                      aria-label="Reminder minute"
+                      value={remMinute}
+                      onChange={(e) => setRemMinute(e.target.value)}
+                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 text-xs font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-[#FF4F00]"
+                    >
+                      {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0")).map((mm) => (
+                        <option key={mm} value={mm}>
+                          {mm}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="inline-flex rounded-lg bg-white dark:bg-[#0D0E12] border border-zinc-200 dark:border-zinc-700 p-0.5 ml-1">
+                      {(["AM", "PM"] as const).map((period) => (
+                        <button
+                          key={period}
+                          type="button"
+                          onClick={() => setRemPeriod(period)}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold transition-colors cursor-pointer ${remPeriod === period
                             ? "bg-[#FF4F00] text-white"
                             : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                        }`}
-                      >
-                        {period}
-                      </button>
-                    ))}
+                            }`}
+                        >
+                          {period}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setHasReminder(false)}
+                    aria-label="Remove reminder"
+                    title="Remove reminder"
+                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-zinc-200/70 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setHasReminder(false)}
-                  aria-label="Remove reminder"
-                  title="Remove reminder"
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-zinc-200/70 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                <p className="text-[10.5px] font-mono text-zinc-500 dark:text-zinc-400">
+                  {scheduleType === "daily"
+                    ? `Notifies once daily at ${String(remHour).padStart(2, "0")}:${remMinute} ${remPeriod}`
+                    : `Notifies once on ${scheduleType === "schedule" ? scheduledDate || todayIso : selectedDayIso || todayIso} at ${String(remHour).padStart(2, "0")}:${remMinute} ${remPeriod}`}
+                </p>
+
+                {notifStatus === "default" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const perm = await requestAppNotificationPermission();
+                      setNotifStatus(perm);
+                    }}
+                    className="text-[10.5px] font-mono text-[#FF4F00] hover:underline cursor-pointer"
+                  >
+                    Tap to allow browser notifications on this device
+                  </button>
+                )}
+                {notifStatus === "denied" && (
+                  <p className="text-[10.5px] font-mono text-rose-500 leading-tight">
+                    Notifications blocked in browser settings. Enable notifications for this site to receive alerts.
+                  </p>
+                )}
+                {notifStatus === "insecure" && (
+                  <p className="text-[10.5px] font-mono text-amber-500 leading-tight">
+                    Mobile browsers require HTTPS (use your deployed Netlify URL) for push alerts.
+                  </p>
+                )}
+                {notifStatus === "unsupported" && (
+                  <p className="text-[10.5px] font-mono text-amber-500 leading-tight">
+                    On iPhone, tap Share → Add to Home Screen and open the installed app for notifications.
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -645,11 +615,10 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
             <button
               type="submit"
               disabled={Boolean(isDuplicateName) || !name.trim()}
-              className={`flex-1 py-3 rounded-2xl font-mono text-xs font-bold uppercase tracking-widest transition-all shadow-md ${
-                isDuplicateName || !name.trim()
-                  ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
-                  : "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 active:scale-[0.98]"
-              }`}
+              className={`flex-1 py-3 rounded-2xl font-mono text-xs font-bold uppercase tracking-widest transition-all shadow-md ${isDuplicateName || !name.trim()
+                ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed"
+                : "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 hover:opacity-90 active:scale-[0.98]"
+                }`}
             >
               {isDuplicateName ? "Habit Already Exists" : "Save Habit"}
             </button>
@@ -689,11 +658,10 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                       title={c.label}
                       aria-label={c.label}
                       onClick={() => setColor(c.hex)}
-                      className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer ${
-                        selected
-                          ? "ring-2 ring-zinc-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-[#14161B] scale-105"
-                          : "hover:scale-105"
-                      }`}
+                      className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-95 cursor-pointer ${selected
+                        ? "ring-2 ring-zinc-900 dark:ring-white ring-offset-2 ring-offset-white dark:ring-offset-[#14161B] scale-105"
+                        : "hover:scale-105"
+                        }`}
                       style={{ backgroundColor: c.hex }}
                     >
                       {selected && (
@@ -723,17 +691,16 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
                         setIcon(opt.id);
                         setIsManualIcon(true);
                       }}
-                      className={`h-12 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${
-                        isSelected
-                          ? "scale-105"
-                          : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06] hover:text-zinc-900 dark:hover:text-white"
-                      }`}
+                      className={`h-12 rounded-2xl flex items-center justify-center transition-all cursor-pointer ${isSelected
+                        ? "scale-105"
+                        : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06] hover:text-zinc-900 dark:hover:text-white"
+                        }`}
                       style={
                         isSelected
                           ? {
-                              backgroundColor: `${color}26`,
-                              color,
-                            }
+                            backgroundColor: `${color}26`,
+                            color,
+                          }
                           : undefined
                       }
                     >
@@ -748,7 +715,7 @@ export default function HabitModal({ isOpen, editHabitId, onClose }: HabitModalP
             <button
               type="button"
               onClick={() => setIsIconSheetOpen(false)}
-              className="w-full py-3.5 rounded-full bg-[#2D7FF9] hover:bg-[#1E6CE5] text-white text-sm font-bold tracking-wide transition-all active:scale-[0.99] shadow-lg shadow-[#2D7FF9]/25 cursor-pointer"
+              className="w-full py-3.5 rounded-full bg-[#FF4F00] hover:bg-[#e04500] text-white text-sm font-bold tracking-wide transition-all active:scale-[0.99] shadow-lg shadow-[#FF4F00]/25 cursor-pointer"
             >
               Done
             </button>

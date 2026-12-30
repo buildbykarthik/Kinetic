@@ -4,6 +4,7 @@ import { createSupabaseClient } from "./client";
 import { resolveWorkspaceId } from "./workspace";
 
 const VALID_SOUNDS = new Set<SoundProfile>([
+  "antigravity",
   "swiss",
   "zen",
   "fanfare",
@@ -52,7 +53,7 @@ function mapRowToSettings(row: DbSettingsRow, exists: boolean): WorkspaceSetting
     freezeUntil: row.freeze_until,
     reminderEnabled: Boolean(row.reminder_enabled),
     reminderTime: row.reminder_time,
-    soundProfile: VALID_SOUNDS.has(soundCandidate) ? soundCandidate : "swiss",
+    soundProfile: VALID_SOUNDS.has(soundCandidate) ? soundCandidate : "antigravity",
     soundVolume: Math.min(100, Math.max(0, Number(row.sound_volume ?? 80))),
     theme: row.theme === "dark" ? "dark" : "light",
     accessPin: /^\d{4}$/.test(row.access_pin || "") ? row.access_pin : "0024",
@@ -86,7 +87,7 @@ export async function fetchWorkspaceSettings(
         freezeUntil: null,
         reminderEnabled: false,
         reminderTime: "20:00",
-        soundProfile: "swiss",
+        soundProfile: "antigravity",
         soundVolume: 80,
         theme: "light",
         accessPin: "0024",
@@ -124,7 +125,7 @@ export async function saveWorkspaceSettings(
       freeze_until: null,
       reminder_enabled: false,
       reminder_time: "20:00",
-      sound_profile: "swiss",
+      sound_profile: "antigravity",
       sound_volume: 80,
       theme: "light" as const,
       access_pin: "0024",

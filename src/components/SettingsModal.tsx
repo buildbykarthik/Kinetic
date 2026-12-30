@@ -130,10 +130,10 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
 
   const handleToggleSound = (enabled: boolean) => {
     setSoundEnabled(enabled);
-    const nextProfile = enabled ? "swiss" : "mute";
+    const nextProfile = enabled ? "antigravity" : "mute";
     setSavedSoundProfile(nextProfile);
     if (enabled) {
-      playSound("swiss", 0.8);
+      playSound("antigravity", 0.8);
     }
     void saveWorkspaceSettings({ soundProfile: nextProfile }, workspaceId);
   };
@@ -256,7 +256,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
 
         <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-white/[0.07]">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#2D7FF9]">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#FF4F00]">
               Preferences
             </span>
             <h3 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -376,11 +376,10 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleThemeSelect("light")}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                    themeMode === "light"
-                      ? "bg-white text-zinc-900 shadow-xs"
-                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                  }`}
+                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${themeMode === "light"
+                    ? "bg-white text-zinc-900 shadow-xs"
+                    : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
                 >
                   <Sun className="w-3.5 h-3.5" />
                   <span>Light</span>
@@ -388,11 +387,10 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleThemeSelect("dark")}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                    themeMode === "dark"
-                      ? "bg-zinc-900 text-white shadow-xs border border-zinc-700"
-                      : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
-                  }`}
+                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer ${themeMode === "dark"
+                    ? "bg-zinc-900 text-white shadow-xs border border-zinc-700"
+                    : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
                 >
                   <Moon className="w-3.5 h-3.5" />
                   <span>Dark</span>
@@ -478,7 +476,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
             <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300 flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5 text-[#2D7FF9]" />
+                  <Bell className="w-3.5 h-3.5 text-[#FF4F00]" />
                   <span>Daily Reminder</span>
                 </span>
                 <label className="relative inline-flex items-center cursor-pointer">
@@ -488,7 +486,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                     onChange={(e) => handleToggleReminder(e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-10 h-5 bg-slate-300 dark:bg-[#252932] rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2D7FF9]" />
+                  <div className="w-10 h-5 bg-slate-300 dark:bg-[#252932] rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#FF4F00]" />
                 </label>
               </div>
 
@@ -681,13 +679,13 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 disabled={workspaceFieldValue.trim().length < 6}
                 className="py-2.5 px-3 rounded-full bg-slate-100 dark:bg-[#1C1F26] text-slate-800 dark:text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-40"
               >
-                <Check className="w-3.5 h-3.5 text-[#2D7FF9]" />
+                <Check className="w-3.5 h-3.5 text-[#FF4F00]" />
                 <span>Connect Key</span>
               </button>
               <button
                 type="button"
                 onClick={() => syncWithSupabase()}
-                className="py-2.5 px-3 rounded-full bg-[#2D7FF9] hover:bg-[#1E6CE5] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                className="py-2.5 px-3 rounded-full bg-[#FF4F00] hover:bg-[#e04500] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === "syncing" ? "animate-spin" : ""}`} />
                 <span>Sync Now</span>
@@ -701,7 +699,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 title="Download JSON backup"
                 className="py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121316] hover:border-[#FF4F00] text-zinc-800 dark:text-zinc-200 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-[#2D7FF9]" />
+                <Download className="w-3.5 h-3.5 text-[#FF4F00]" />
                 <span>Export</span>
               </button>
               <button
@@ -710,7 +708,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                 title="Upload JSON backup"
                 className="py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#121316] hover:border-[#FF4F00] text-zinc-800 dark:text-zinc-200 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-[#2D7FF9]" />
+                <Upload className="w-3.5 h-3.5 text-[#FF4F00]" />
                 <span>Import</span>
               </button>
               <input

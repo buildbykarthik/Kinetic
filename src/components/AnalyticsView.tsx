@@ -118,14 +118,14 @@ export default function AnalyticsView() {
             {/* Header row */}
             <div className="grid grid-cols-12 items-center gap-1 pb-1.5 border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-mono text-zinc-500 dark:text-zinc-400 font-bold">
               <div className="col-span-5 uppercase truncate">Habit</div>
-            <div className="col-span-7 grid grid-cols-7 gap-1 text-center">
-              {weekDays.map((d) => (
-                <span key={d.iso} className={d.isToday ? "text-[#FF4F00]" : ""}>
-                  {d.shortDay[0]}
-                </span>
-              ))}
+              <div className="col-span-7 grid grid-cols-7 gap-1 text-center">
+                {weekDays.map((d) => (
+                  <span key={d.iso} className={d.isToday ? "text-[#FF4F00]" : ""}>
+                    {d.shortDay[0]}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
           {/* Habit rows */}
           {habits.map((h) => (
@@ -151,49 +151,49 @@ export default function AnalyticsView() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-semibold truncate text-zinc-900 dark:text-white">{h.name}</p>
-                  <span className="text-[9px] font-mono text-zinc-500 dark:text-zinc-400 uppercase">{h.category}</span>
+                  <span className="text-[9px] font-mono text-zinc-500 dark:text-zinc-400 uppercase">{h.target} {h.unit}</span>
                 </div>
               </div>
               <div className="col-span-7 grid grid-cols-7 gap-1 items-center">
-                {weekDays.map((d) => {
-                  const isInactive = !isHabitActiveOnDate(h, d.iso);
-                  if (isInactive) {
+                  {weekDays.map((d) => {
+                    const isInactive = !isHabitActiveOnDate(h, d.iso);
+                    if (isInactive) {
+                      return (
+                        <div
+                          key={d.iso}
+                          title={`${h.name}: Not active on ${d.shortDay}`}
+                          className="w-6 h-6 mx-auto rounded-md flex items-center justify-center text-[11px] font-mono font-bold text-zinc-300 dark:text-zinc-700 select-none"
+                        >
+                          —
+                        </div>
+                      );
+                    }
+
+                    const val = getLogValue(h, d.iso);
+                    const done = val >= h.target;
+                    const partial = val > 0 && val < h.target;
+
+                    let cellClass =
+                      "bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-transparent";
+                    if (done) cellClass = "text-white border-transparent";
+                    else if (partial)
+                      cellClass = "border-[#FF4F00]/50 text-[#FF4F00] bg-[#FF4F00]/10";
+
                     return (
-                      <div
+                      <button
                         key={d.iso}
-                        title={`${h.name}: Not active on ${d.shortDay}`}
-                        className="w-6 h-6 mx-auto rounded-md flex items-center justify-center text-[11px] font-mono font-bold text-zinc-300 dark:text-zinc-700 select-none"
+                        onClick={() => toggleMatrixCell(h.id, d.iso)}
+                        title={`${h.name} on ${d.shortDay}: ${val}/${h.target}`}
+                        style={done ? { backgroundColor: h.color } : undefined}
+                        className={`w-6 h-6 mx-auto rounded-md border flex items-center justify-center text-[10px] font-mono font-bold transition-transform active:scale-90 ${cellClass}`}
                       >
-                        —
-                      </div>
+                        {done ? "✓" : partial ? "•" : ""}
+                      </button>
                     );
-                  }
-
-                  const val = getLogValue(h, d.iso);
-                  const done = val >= h.target;
-                  const partial = val > 0 && val < h.target;
-
-                  let cellClass =
-                    "bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-transparent";
-                  if (done) cellClass = "text-white border-transparent";
-                  else if (partial)
-                    cellClass = "border-[#FF4F00]/50 text-[#FF4F00] bg-[#FF4F00]/10";
-
-                  return (
-                    <button
-                      key={d.iso}
-                      onClick={() => toggleMatrixCell(h.id, d.iso)}
-                      title={`${h.name} on ${d.shortDay}: ${val}/${h.target}`}
-                      style={done ? { backgroundColor: h.color } : undefined}
-                      className={`w-6 h-6 mx-auto rounded-md border flex items-center justify-center text-[10px] font-mono font-bold transition-transform active:scale-90 ${cellClass}`}
-                    >
-                      {done ? "✓" : partial ? "•" : ""}
-                    </button>
-                  );
-                })}
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
           </div>
         </div>
       </div>
