@@ -50,20 +50,24 @@ export async function sendAppNotification(
   if ("serviceWorker" in navigator) {
     try {
       let reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) {
+      if (!reg || !reg.active) {
         reg = await Promise.race<ServiceWorkerRegistration | undefined>([
           navigator.serviceWorker.ready,
           new Promise<undefined>((resolve) =>
-            setTimeout(() => resolve(undefined), 1200)
+            setTimeout(() => resolve(undefined), 2000)
           ),
         ]);
       }
       if (reg && typeof reg.showNotification === "function") {
         // Prevent duplicate OS alerts if this exact reminder tag was already shown
         if (!isTest && typeof reg.getNotifications === "function") {
-          const existing = await reg.getNotifications({ tag: notifTag });
-          if (existing.length > 0) {
-            return false;
+          try {
+            const existing = await reg.getNotifications({ tag: notifTag });
+            if (existing.length > 0) {
+              return false;
+            }
+          } catch {
+            // Some browsers restrict getNotifications; continue to showNotification
           }
         }
         await reg.showNotification(title, {
@@ -73,9 +77,7 @@ export async function sendAppNotification(
           tag: notifTag,
           renotify: false,
         } as NotificationOptions);
-        if (isTest) {
-          playCompletionChime();
-        }
+        playCompletionChime();
         return true;
       }
     } catch {

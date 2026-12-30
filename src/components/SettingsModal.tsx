@@ -30,6 +30,8 @@ import {
 } from "@/lib/sound";
 import { WeekStartDay } from "@/lib/dates";
 import { saveWorkspaceSettings } from "@/lib/supabase/settings";
+import { getNotificationStatus, requestAppNotificationPermission } from "@/lib/notifications";
+import { isWebPushConfigured, syncDevicePushSubscription } from "@/lib/supabase/push";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -77,6 +79,7 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
     reminderEnabled,
     reminderTime,
     setReminderSettings,
+    sendTestNotification,
     exportBackupData,
     importBackup,
     todayIso,
@@ -107,6 +110,8 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   const [reminderHour, setReminderHour] = useState(initialReminder.hour);
   const [reminderMinute, setReminderMinute] = useState(initialReminder.minute);
   const [reminderPeriod, setReminderPeriod] = useState<"AM" | "PM">(initialReminder.period);
+  const [notifPermission, setNotifPermission] = useState(() => getNotificationStatus());
+  const [pushReady, setPushReady] = useState<boolean | null>(null);
 
   // Collapsible Change PIN state
   const [showPinEditor, setShowPinEditor] = useState(false);
@@ -157,9 +162,25 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
   };
 
   const handleToggleReminder = async (enabled: boolean) => {
-    setReminderActive(enabled);
     const time24 = convert12To24(reminderHour, reminderMinute, reminderPeriod);
-    await setReminderSettings(enabled, time24);
+    const ok = await setReminderSettings(enabled, time24);
+    const status = getNotificationStatus();
+    setNotifPermission(status);
+    setReminderActive(enabled ? ok : false);
+    if (ok && status === "granted") {
+      const synced = await syncDevicePushSubscription(workspaceId);
+      setPushReady(synced);
+    }
+  };
+
+  const handleTestAlert = async () => {
+    const perm = await requestAppNotificationPermission();
+    setNotifPermission(perm);
+    if (perm === "granted") {
+      sendTestNotification();
+      const synced = await syncDevicePushSubscription(workspaceId);
+      setPushReady(synced);
+    }
   };
 
   const handleTimeChange = async (h: string, m: string, p: "AM" | "PM") => {
@@ -541,6 +562,34 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
                   </div>
                 </div>
               )}
+
+              {/* Notification & Closed-App Push Status */}
+              <div className="mt-2.5 flex items-center justify-between gap-2 text-[10.5px] font-mono text-zinc-500 dark:text-zinc-400">
+                <span className="truncate">
+                  {notifPermission === "denied"
+                    ? "Blocked in browser settings"
+                    : notifPermission === "insecure"
+                    ? "Requires HTTPS URL"
+                    : notifPermission === "unsupported"
+                    ? "Add to Home Screen (iOS)"
+                    : !isWebPushConfigured()
+                    ? "Open-app alerts only (VAPID env not set)"
+                    : pushReady === false
+                    ? "Open-app ready · Push DB not ready"
+                    : pushReady === true
+                    ? "Open & closed-app push active"
+                    : notifPermission === "granted"
+                    ? "Notifications enabled"
+                    : "Tap Test Alert to allow"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleTestAlert}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold shrink-0 cursor-pointer transition-colors"
+                >
+                  Test Alert
+                </button>
+              </div>
             </div>
           </div>
 

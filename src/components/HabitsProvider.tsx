@@ -1239,11 +1239,12 @@ export function HabitsProvider({ children }: { children: ReactNode }) {
       return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
     };
 
-    // Only trigger at the exact scheduled minute (e.g. 8:00 AM), never late at 8:05 or 8:10
+    // Trigger at the scheduled minute (with +1m grace for mobile timer sleep), never 5-15 mins later
     const isDueAtScheduledMinute = (targetHHMM: string, nowMinutes: number): boolean => {
       const targetMin = toMinutes(targetHHMM);
       if (targetMin === null) return false;
-      return nowMinutes === targetMin;
+      const diff = nowMinutes - targetMin;
+      return diff >= 0 && diff <= 1;
     };
 
     const claimReminderOnce = (storageKey: string, stamp: string): boolean => {
