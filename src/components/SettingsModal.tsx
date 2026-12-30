@@ -15,6 +15,7 @@ import {
   Upload,
   Sliders,
   Lock,
+  LogOut,
   Eye,
   EyeOff,
   Copy,
@@ -22,7 +23,7 @@ import {
   RefreshCw,
   ChevronDown,
 } from "lucide-react";
-import { getSavedPin, setSavedPin } from "./PinLock";
+import { getSavedPin, logoutApp, setSavedPin } from "./PinLock";
 import {
   getSavedSoundProfile,
   setSavedSoundProfile,
@@ -806,6 +807,18 @@ function SettingsModalContent({ onClose }: { onClose: () => void }) {
               )}
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              logoutApp();
+            }}
+            className="w-full py-3 rounded-2xl bg-white dark:bg-black border border-zinc-200/90 dark:border-zinc-800/90 hover:border-[#FF4F00] text-zinc-900 dark:text-white text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors active:scale-[0.99] cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 text-[#FF4F00]" />
+            <span>Log Out</span>
+          </button>
 
           <div className="pt-1 px-1 flex items-center justify-center text-[10px] font-mono text-zinc-400">
             <span>KINETIC // v1.2</span>

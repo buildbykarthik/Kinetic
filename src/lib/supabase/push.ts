@@ -39,15 +39,15 @@ export async function syncDevicePushSubscription(
 
   try {
     let reg = await navigator.serviceWorker.getRegistration();
-    if (!reg) {
+    if (!reg || !reg.active) {
       reg = await Promise.race<ServiceWorkerRegistration | undefined>([
         navigator.serviceWorker.ready,
         new Promise<undefined>((resolve) =>
-          setTimeout(() => resolve(undefined), 2000)
+          setTimeout(() => resolve(undefined), 4000)
         ),
       ]);
     }
-    if (!reg || !reg.pushManager) return false;
+    if (!reg || !reg.active || !reg.pushManager) return false;
 
     let subscription = await reg.pushManager.getSubscription();
     if (!subscription) {

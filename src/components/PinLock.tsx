@@ -18,6 +18,17 @@ export function setSavedPin(newPin: string) {
   localStorage.setItem(PIN_STORAGE_KEY, newPin);
 }
 
+/** Log out / lock the current session back to the lock screen */
+export function logoutApp() {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  window.dispatchEvent(new Event("kinetic-logout"));
+}
+
 // ─── Landing Page ────────────────────────────────────────────────
 
 function LandingPage({ onEnter }: { onEnter: () => void }) {
@@ -354,6 +365,11 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
     const isUnlocked = sessionStorage.getItem(SESSION_KEY) === "true";
     setView(isUnlocked ? "unlocked" : "landing");
 
+    const handleLogout = () => {
+      setView("landing");
+    };
+    window.addEventListener("kinetic-logout", handleLogout);
+
     // Pre-sync PIN & theme from Supabase so clearing cache preserves custom access PIN
     fetchWorkspaceSettings()
       .then((remote) => {
@@ -371,6 +387,10 @@ export default function PinLock({ children }: { children: React.ReactNode }) {
         } catch (_) {}
       })
       .catch(() => {});
+
+    return () => {
+      window.removeEventListener("kinetic-logout", handleLogout);
+    };
   }, []);
 
   if (view === null) {
