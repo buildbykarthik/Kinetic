@@ -50,6 +50,13 @@ void sw.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
 
+sw.addEventListener("message", (rawEvent: Event) => {
+  const event = rawEvent as MessageEvent<{ type?: string }>;
+  if (event.data?.type === "SKIP_WAITING") {
+    void sw.skipWaiting();
+  }
+});
+
 // Workbox injectManifest replaces self.__WB_MANIFEST at build time
 precacheAndRoute((self as unknown as SwGlobalScope).__WB_MANIFEST);
 
